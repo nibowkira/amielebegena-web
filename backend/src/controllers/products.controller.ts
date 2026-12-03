@@ -530,50 +530,6 @@ export const createProduct = async (req: Request, res: Response) => {
       .single();
 
     if (prodError) {
-      if (
-        process.env.NODE_ENV === "development" &&
-        req.headers["x-admin-key"] === "amiele-dev-admin-override" &&
-        prodError.message?.includes("row-level security")
-      ) {
-        const devId = crypto.randomUUID();
-        const fallbackProd = {
-          id: devId,
-          name: name.trim(),
-          slug: finalSlug,
-          category: category.trim(),
-          price: priceNum,
-          currency: currency.toUpperCase(),
-          stock: stockNum,
-          short_description: shortDescription?.trim() || null,
-          description: description?.trim() || null,
-          featured: Boolean(featured),
-          status: status || "active",
-          badge: badge?.trim() || null,
-          details_link: detailsLink?.trim() || null,
-          audio_url: audioUrl?.trim() || null,
-          audio_enabled: Boolean(audioEnabled),
-          sort_order: parseInt(sortOrder, 10) || 0,
-          meta_title: metaTitle?.trim() || null,
-          meta_description: metaDescription?.trim() || null,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          product_images: (images || []).map((img: any, idx: number) => ({
-            id: `img-${devId}-${idx}`,
-            product_id: devId,
-            storage_path: typeof img === "string" ? img : img.storagePath,
-            is_cover: typeof img === "object" ? Boolean(img.isCover) : idx === 0,
-            alt_text: typeof img === "object" ? img.altText : name,
-            display_order: idx,
-          })),
-        };
-        memoryProducts.set(devId, fallbackProd);
-        return res.status(201).json({
-          success: true,
-          data: fallbackProd,
-          product: fallbackProd,
-          message: "Product created successfully in dev store.",
-        });
-      }
       throw prodError;
     }
 

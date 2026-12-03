@@ -257,7 +257,7 @@ function AffiliatePortalContent() {
   // Referral links & coupon codes matching screenshot format
   const referralCode = activeCode || "jane-1558";
   const baseUrl = origin || "https://amielebegena.vercel.app";
-  const referralLink = `${baseUrl}/index.html?ref=${referralCode}`;
+  const referralLink = `${baseUrl}/?ref=${referralCode}`;
   const referralCouponCode = `${referralCode.toUpperCase()}5`;
 
   // Load backend stats
@@ -3068,36 +3068,19 @@ ${baseUrl}/?ref=${activeCode}`,
                 </button>
               </div>
 
-              <div className="p-6 bg-white rounded-2xl inline-block mx-auto border shadow-xs">
-                {/* Visual SVG QR Code Representation */}
-                <svg className="w-44 h-44 text-[#14231b]" viewBox="0 0 100 100">
-                  <rect width="100" height="100" fill="white" />
-                  <path
-                    d="M10 10 h25 v25 h-25 z M15 15 h15 v15 h-15 z M20 20 h5 v5 h-5 z"
-                    fill="currentColor"
-                  />
-                  <path
-                    d="M65 10 h25 v25 h-25 z M70 15 h15 v15 h-15 z M75 20 h5 v5 h-5 z"
-                    fill="currentColor"
-                  />
-                  <path
-                    d="M10 65 h25 v25 h-25 z M15 70 h15 v15 h-15 z M20 75 h5 v5 h-5 z"
-                    fill="currentColor"
-                  />
-                  <rect x="42" y="15" width="6" height="6" fill="currentColor" />
-                  <rect x="52" y="22" width="6" height="6" fill="currentColor" />
-                  <rect x="42" y="32" width="6" height="6" fill="currentColor" />
-                  <rect x="15" y="45" width="6" height="6" fill="currentColor" />
-                  <rect x="30" y="45" width="6" height="6" fill="currentColor" />
-                  <rect x="45" y="45" width="10" height="10" fill="#f5c518" />
-                  <rect x="65" y="45" width="6" height="6" fill="currentColor" />
-                  <rect x="80" y="45" width="6" height="6" fill="currentColor" />
-                  <rect x="45" y="65" width="6" height="6" fill="currentColor" />
-                  <rect x="58" y="72" width="6" height="6" fill="currentColor" />
-                  <rect x="75" y="65" width="6" height="6" fill="currentColor" />
-                  <rect x="68" y="80" width="6" height="6" fill="currentColor" />
-                  <rect x="82" y="82" width="6" height="6" fill="currentColor" />
-                </svg>
+              <div className="relative inline-block bg-white p-3 rounded-2xl mx-auto border border-black/5 shadow-xs">
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=0&ecc=H&data=${encodeURIComponent(
+                    referralLink
+                  )}`}
+                  alt="Affiliate Referral QR Code"
+                  className="w-44 h-44 object-contain rounded-lg"
+                />
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <div className="w-9 h-9 rounded-md bg-[#f5c518] text-[#14231b] font-black text-xs flex items-center justify-center shadow-md border-2 border-white">
+                    AM
+                  </div>
+                </div>
               </div>
 
               <p className="text-xs text-gray-500 font-mono">{referralLink}</p>

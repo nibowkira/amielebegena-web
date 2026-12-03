@@ -620,18 +620,21 @@ export default function HomePage() {
                   <label className="text-xs font-bold text-[#14231b] block uppercase tracking-wider font-benaiah">
                     YOUR RATING / የእርስዎ ደረጃ *
                   </label>
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-1 sm:gap-2 pt-1" role="radiogroup" aria-label="Rating selection">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         type="button"
                         key={star}
+                        role="radio"
+                        aria-checked={reviewRating === star}
+                        aria-label={`Rate ${star} of 5 stars`}
                         onClick={() => setReviewRating(star)}
                         onMouseEnter={() => setReviewHoverRating(star)}
                         onMouseLeave={() => setReviewHoverRating(0)}
-                        className="text-2xl cursor-pointer transition-transform hover:scale-125 focus:outline-none"
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center text-2xl cursor-pointer transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] rounded-lg"
                       >
                         <span
-                          className={`transition-colors ${
+                          className={`transition-colors select-none ${
                             star <= (reviewHoverRating || reviewRating)
                               ? "text-[#eab308]"
                               : "text-[#dcd8ce]"

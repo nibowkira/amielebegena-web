@@ -71,7 +71,6 @@ export default function AffiliateApplyPage() {
       .join(", ");
 
     const res = await submitAffiliateApplication({
-      user_id: user?.id,
       full_name: fullName.trim(),
       email: email.trim() || user?.email || `${fullName.trim().toLowerCase().replace(/\s+/g, "")}@example.com`,
       phone: phone.trim(),

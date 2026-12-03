@@ -8,7 +8,7 @@ export interface AuthenticatedRequest extends Request {
 
 /**
  * Middleware to require authenticated user with role === 'admin'
- * Checks 'Authorization: Bearer <token>' header or x-admin-key in dev
+ * Enforces verified Supabase bearer token only.
  */
 export const requireAdmin = async (
   req: AuthenticatedRequest,
@@ -17,17 +17,6 @@ export const requireAdmin = async (
 ) => {
   try {
     const authHeader = req.headers.authorization;
-    const adminKey = req.headers["x-admin-key"];
-
-    // Allow dev bypass key if in development environment
-    if (
-      process.env.NODE_ENV === "development" &&
-      adminKey === "amiele-dev-admin-override"
-    ) {
-      req.user = { id: "dev-admin", email: "admin@amielebegena.com" };
-      req.userRole = "admin";
-      return next();
-    }
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({

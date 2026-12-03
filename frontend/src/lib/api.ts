@@ -134,7 +134,6 @@ export async function fetchAffiliateStats(identifier: string, tokenOverride?: st
 
 export async function submitAffiliateApplication(
   payload: {
-    user_id?: string;
     full_name: string;
     email: string;
     phone?: string;
@@ -158,6 +157,26 @@ export async function submitAffiliateApplication(
     return await res.json();
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to submit application" };
+  }
+}
+
+export async function fetchAffiliateApplicationStatus(
+  userId: string,
+  tokenOverride?: string
+) {
+  try {
+    const authHeaders = await getAuthHeader(tokenOverride);
+    const res = await fetch(`${API_BASE_URL}/affiliates/application-status/${encodeURIComponent(userId)}`, {
+      cache: "no-store",
+      headers: {
+        ...authHeaders,
+      },
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (error) {
+    console.warn("Failed to fetch affiliate application status:", error);
+    return null;
   }
 }
 

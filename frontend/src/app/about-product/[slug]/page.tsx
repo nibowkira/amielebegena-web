@@ -52,14 +52,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     if (!product) {
       return {
-        title: "Product Not Found | Amiele Begena",
+        title: "Product Not Found",
         description: "The requested instrument craftsmanship page could not be located.",
       };
     }
 
     const title =
       product.meta_title ||
-      `${product.name} — Sacred Heritage & Craftsmanship | Amiele Begena`;
+      `${product.name} — Sacred Heritage & Craftsmanship`;
     const description =
       product.meta_description ||
       product.short_description ||
@@ -90,7 +90,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   } catch (e) {
     return {
-      title: "About Product | Amiele Begena",
+      title: "About Product",
       description: "Sacred acoustic craftsmanship and cultural heritage of Ethiopian traditional instruments.",
     };
   }
@@ -164,6 +164,20 @@ export default async function AboutProductDetailPage({ params }: PageProps) {
   const whatsappUrl = `https://wa.me/${whatsappNumber.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
     `Hello Amiele Begena! I am inquiring about the ${rawProduct.name} craftsmanship details and availability.`
   )}`;
+
+  // Known master acoustic sample fallbacks for authentic traditional instruments
+  const fallbackAudioMap: Record<string, string> = {
+    begena: "/audio/begena.mp3",
+    kirar: "/audio/kirar.mp3",
+    masinko: "/audio/masinko.mp3",
+    "masenqo-steel": "/audio/masinko.mp3",
+    "masenqo-wood": "/audio/masinko.mp3",
+    "electric-kirar": "/audio/kirar.mp3",
+  };
+  const effectiveAudioUrl =
+    rawProduct.audio_url || fallbackAudioMap[rawProduct.slug] || null;
+  const isAudioEnabled =
+    rawProduct.audio_enabled || Boolean(fallbackAudioMap[rawProduct.slug]);
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#14231b] pb-28 sm:pb-24 md:pb-16 selection:bg-[#d4af37]/30">
@@ -283,10 +297,10 @@ export default async function AboutProductDetailPage({ params }: PageProps) {
               )}
 
               {/* Sound audition widget (if available) */}
-              {rawProduct.audio_url && rawProduct.audio_enabled && (
+              {effectiveAudioUrl && isAudioEnabled && (
                 <div className="pt-1 sm:pt-2 flex justify-center lg:justify-start">
                   <ProductAudioSample
-                    audioUrl={rawProduct.audio_url}
+                    audioUrl={effectiveAudioUrl}
                     productName={rawProduct.name}
                   />
                 </div>

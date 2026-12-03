@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { supabase, getUserSupabaseClient } from "../utils/supabase.js";
+import { AuthenticatedRequest } from "../middleware/auth.middleware.js";
 
 export const getAnalytics = async (req: Request, res: Response) => {
   try {
@@ -140,18 +141,36 @@ export const syncAffiliateApplication = (req: Request, res: Response) => {
   }
 };
 
-export const getApplicationStatusForUser = async (req: Request, res: Response) => {
-  const userId = req.params.id || req.params.userId;
-  const app = memoryApplications.get(userId);
-  if (app) {
-    return res.json({ success: true, application: app });
+export const getApplicationStatusForUser = async (req: AuthenticatedRequest, res: Response) => {
+  const authenticatedUserId = req.user?.id;
+  if (!authenticatedUserId) {
+    return res.status(401).json({ success: false, error: "Unauthorized: Authentication is required." });
+  }
+
+  const targetUserId = req.params.id || req.params.userId;
+  const isOwner = authenticatedUserId === targetUserId;
+  const isAdmin = req.userRole === "admin";
+
+  if (!isOwner && !isAdmin) {
+    return res.status(403).json({
+      success: false,
+      error: "Forbidden: You are only authorized to access your own affiliate application status.",
+    });
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    const app = memoryApplications.get(targetUserId);
+    if (app) {
+      return res.json({ success: true, application: app });
+    }
   }
 
   try {
-    const { data, error } = await supabase
+    const client = getUserSupabaseClient(req.headers.authorization);
+    const { data, error } = await client
       .from("affiliate_applications")
       .select("*, profile:profiles!user_id(full_name, email, phone)")
-      .eq("user_id", userId)
+      .eq("user_id", targetUserId)
       .maybeSingle();
 
     if (!error && data) {

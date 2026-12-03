@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useCart } from "../../context/CartContext";
 import { useCurrency } from "../../context/CurrencyContext";
 import { initialProducts } from "../../data/products";
 import { Product } from "../../lib/types";
 import { fetchProducts } from "../../lib/api";
 import { useScrollLock } from "../../lib/useScrollLock";
-import { Heart, Play, Pause, ChevronDown, Check, Volume2, X, Info, ShoppingBag, Search } from "lucide-react";
+import { Heart, Play, Pause, ChevronDown, Check, Volume2, X, Info, ShoppingBag, Search, BookOpen, Settings } from "lucide-react";
 
 interface CuratedProduct {
   id: string;
@@ -58,6 +58,85 @@ export default function ProductsPage() {
     { id: "የበገና እና የክራር እቃዎች", label: "የበገና እና የክራር እቃዎች", icon: "⚙️" },
     { id: "መጻሕፍት", label: "መጻሕፍት", icon: "📚" },
     { id: "ቦርሳዎች", label: "ቦርሳዎች", icon: "👜" },
+  ];
+
+  const desktopCollections = [
+    {
+      id: "በገና እና ክራር",
+      label: "በገና እና ክራር",
+      renderIcon: (active: boolean) => (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`w-4 h-4 transition-colors ${active ? "text-[#D9B32E]" : "text-[#737874] group-hover:text-[#14231b]"}`}
+          aria-hidden="true"
+        >
+          <path d="M6 3v13a5 5 0 0 0 10 0V3" />
+          <path d="M4 5h14" />
+          <path d="M9 5v12" />
+          <path d="M11 5v13" />
+          <path d="M13 5v12" />
+        </svg>
+      ),
+    },
+    {
+      id: "ከበሮ እና ሌሎች",
+      label: "ከበሮ እና ሌሎች",
+      renderIcon: (active: boolean) => (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`w-4 h-4 transition-colors ${active ? "text-[#D9B32E]" : "text-[#737874] group-hover:text-[#14231b]"}`}
+          aria-hidden="true"
+        >
+          <ellipse cx="12" cy="7" rx="8" ry="3.5" />
+          <path d="M4 7v10c0 1.93 3.58 3.5 8 3.5s8-1.57 8-3.5V7" />
+          <path d="M4 12c0 1.93 3.58 3.5 8 3.5s8-1.57 8-3.5" />
+          <path d="m8 10.5 4 4.5 4-4.5" />
+        </svg>
+      ),
+    },
+    {
+      id: "የበገና እና የክራር እቃዎች",
+      label: "የበገና እና የክራር እቃዎች",
+      renderIcon: (active: boolean) => (
+        <Settings
+          className={`w-4 h-4 transition-colors ${active ? "text-[#D9B32E]" : "text-[#737874] group-hover:text-[#14231b]"}`}
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
+      ),
+    },
+    {
+      id: "መጻሕፍት",
+      label: "መጻሕፍት",
+      renderIcon: (active: boolean) => (
+        <BookOpen
+          className={`w-4 h-4 transition-colors ${active ? "text-[#D9B32E]" : "text-[#737874] group-hover:text-[#14231b]"}`}
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
+      ),
+    },
+    {
+      id: "ቦርሳዎች",
+      label: "ቦርሳዎች",
+      renderIcon: (active: boolean) => (
+        <ShoppingBag
+          className={`w-4 h-4 transition-colors ${active ? "text-[#D9B32E]" : "text-[#737874] group-hover:text-[#14231b]"}`}
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
+      ),
+    },
   ];
 
   // Specific products precisely matching the live site screenshots and ETB pricing
@@ -317,6 +396,17 @@ export default function ProductsPage() {
     };
   });
 
+  // Real category counts computed dynamically from authoritative product data
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    displayProducts.forEach((p) => {
+      if (p.category) {
+        counts[p.category] = (counts[p.category] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [displayProducts]);
+
   // Filtering based on collection and search query
   const filteredProducts = displayProducts.filter((p) => {
     const q = searchQuery.toLowerCase().trim();
@@ -328,6 +418,7 @@ export default function ProductsPage() {
         p.slug.toLowerCase().includes(q)
       );
     }
+    if (activeCategory === "All" || !activeCategory) return true;
     return p.category === activeCategory;
   });
 
@@ -560,32 +651,79 @@ export default function ProductsPage() {
         {/* Content Layout */}
         <div className="flex flex-col md:flex-row items-start gap-6 lg:gap-10 pt-4 md:pt-8">
           {/* Desktop Left Sidebar (hidden on mobile, visible md:) */}
-          <aside className="hidden md:block w-60 lg:w-64 shrink-0 sticky top-28 space-y-4">
-            <div>
-              <h3 className="text-xs font-black tracking-widest text-[#14231b] uppercase">
-                COLLECTIONS
-              </h3>
-              <p className="text-xs text-[#737874] mt-1 mb-3">Filter by Category</p>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              {collections.map((col) => {
-                const isSelected = activeCategory === col.id;
-                return (
+          <aside className="hidden md:block w-60 lg:w-64 shrink-0 sticky top-28">
+            <div className="rounded-[22px] bg-[#FAF8F4] border border-[#E8E1D6] p-3.5 lg:p-4 shadow-[0_4px_24px_rgba(20,35,27,0.04)]">
+              {/* Header with Title, Subtitle, and Optional Clear Button */}
+              <div className="flex items-start justify-between gap-2 mb-3 pb-2.5 border-b border-[#E8E1D6]">
+                <div className="min-w-0">
+                  <h3 className="font-benaiah text-xs font-black tracking-widest text-[#14231b] uppercase">
+                    COLLECTIONS
+                  </h3>
+                  <p className="font-benaiah text-xs text-[#737874] mt-0.5">Filter by Category</p>
+                </div>
+                {activeCategory !== "All" && (
                   <button
-                    key={col.id}
-                    onClick={() => setActiveCategory(col.id)}
-                    className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-left w-full min-h-[44px] ${
-                      isSelected
-                        ? "bg-[#14231b] text-white shadow-xs"
-                        : "bg-transparent text-[#14231b] hover:bg-[#EDE8DF]"
-                    }`}
+                    type="button"
+                    onClick={() => setActiveCategory("All")}
+                    className="font-benaiah text-xs font-bold text-[#737874] hover:text-[#14231b] hover:underline transition-colors cursor-pointer py-0.5 px-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9B32E]"
+                    aria-label="Clear category filter"
                   >
-                    <span className="text-base">{col.icon}</span>
-                    <span className="tracking-wide">{col.label}</span>
+                    Clear
                   </button>
-                );
-              })}
+                )}
+              </div>
+
+              {/* Category Rows with 4px gap and 48px row height */}
+              <div className="flex flex-col gap-1" role="tablist" aria-label="Collections filter">
+                {desktopCollections.map((col) => {
+                  const isSelected = activeCategory === col.id;
+                  const count = categoryCounts[col.id];
+                  return (
+                    <button
+                      key={col.id}
+                      type="button"
+                      onClick={() => setActiveCategory(col.id)}
+                      className={`group relative flex items-center h-[48px] min-h-[48px] px-4 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer text-left w-full overflow-hidden font-benaiah focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9B32E] focus-visible:ring-offset-1 ${
+                        isSelected
+                          ? "bg-[#14231b] text-[#FAF8F4] shadow-xs"
+                          : "bg-transparent text-[#14231b] hover:bg-[#F3EFE8]"
+                      }`}
+                      aria-pressed={isSelected}
+                    >
+                      {/* Active Indicator: 3px Gold Bar on the left edge */}
+                      {isSelected && (
+                        <span
+                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-[#D9B32E] rounded-r-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+
+                      {/* Fixed 20px Icon Column */}
+                      <span className="w-5 h-5 flex items-center justify-center shrink-0 mr-3">
+                        {col.renderIcon(isSelected)}
+                      </span>
+
+                      {/* Category Label */}
+                      <span className={`tracking-wide truncate font-benaiah text-xs ${isSelected ? "text-[#FAF8F4]" : "text-[#14231b]"}`}>
+                        {col.label}
+                      </span>
+
+                      {/* Real Product Count Pill */}
+                      {typeof count === "number" && !isNaN(count) && (
+                        <span
+                          className={`ml-auto font-sans text-[11px] font-bold px-2 py-0.5 rounded-full transition-colors shrink-0 tabular-nums ${
+                            isSelected
+                              ? "bg-white/15 text-[#FAF8F4]"
+                              : "bg-[#E8E1D6]/70 text-[#737874] group-hover:bg-[#E8E1D6] group-hover:text-[#14231b]"
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </aside>
 

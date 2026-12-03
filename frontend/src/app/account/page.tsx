@@ -9,6 +9,7 @@ import { useCart } from "../../context/CartContext";
 import { initialProducts } from "../../data/products";
 import { Product } from "../../lib/types";
 import { supabase } from "../../lib/supabase";
+import { fetchAffiliateApplicationStatus, submitAffiliateApplication } from "../../lib/api";
 import { useNotificationStore } from "../../components/NotificationFlyout";
 import {
   Home,
@@ -152,18 +153,15 @@ export default function AccountPage() {
 
       let effectiveApp = !appErr && appData ? (appData as any) : null;
 
-      // Sync with backend application status in dev/test
+      // Sync with backend application status using authenticated Bearer token
       try {
-        const bRes = await fetch(`http://localhost:5000/api/affiliates/application-status/${userId}`);
-        if (bRes.ok) {
-          const bJson = await bRes.json();
-          if (bJson.application) {
-            effectiveApp = { ...(effectiveApp || {}), ...bJson.application };
-            if (bJson.application.status === "approved") {
-              setIsAffiliate(true);
-              if (bJson.application.referral_code) {
-                setReferralCode(bJson.application.referral_code);
-              }
+        const bJson = await fetchAffiliateApplicationStatus(userId);
+        if (bJson && bJson.application) {
+          effectiveApp = { ...(effectiveApp || {}), ...bJson.application };
+          if (bJson.application.status === "approved") {
+            setIsAffiliate(true);
+            if (bJson.application.referral_code) {
+              setReferralCode(bJson.application.referral_code);
             }
           }
         }
@@ -211,54 +209,22 @@ export default function AccountPage() {
     setApplyError(null);
 
     try {
-      const nowIso = new Date().toISOString();
+      const applicantName = (applyForm.fullName || profile?.fullName || user?.user_metadata?.full_name || "").trim();
+      const contactEmail = (profile?.email || user?.email || "").trim();
 
-      // Update name & phone on profile
-      if (applyForm.fullName || applyForm.phone) {
-        await supabase
-          .from("profiles")
-          .update({
-            ...(applyForm.fullName ? { full_name: applyForm.fullName.trim() } : {}),
-            ...(applyForm.phone ? { phone: applyForm.phone.trim() } : {}),
-          })
-          .eq("id", user.id);
-      }
-
-      const payload = {
-        user_id: user.id,
+      const res = await submitAffiliateApplication({
+        full_name: applicantName,
+        email: contactEmail,
+        phone: applyForm.phone?.trim() || profile?.phone || "",
         motivation: applyForm.motivation.trim(),
         social_link: (applyForm.socialLink || "None").trim(),
-        status: "pending",
-        reviewed_by: null,
-        reviewed_at: null,
-        created_at: nowIso,
-      };
+      });
 
-      const { data, error } = await supabase
-        .from("affiliate_applications")
-        .upsert(payload, { onConflict: "user_id" })
-        .select()
-        .single();
+      if (!res || !res.success) {
+        throw new Error(res?.error || "Failed to submit application. Please try again.");
+      }
 
-      if (error) throw error;
-
-      // Sync with admin application queue
-      try {
-        await fetch("http://localhost:5000/api/admin/applications", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-admin-key": "amiele-dev-admin-override",
-          },
-          body: JSON.stringify({
-            ...payload,
-            applicantName: applyForm.fullName || profile?.fullName || "Applicant",
-            contactInfo: [profile?.email, applyForm.phone || profile?.phone].filter(Boolean).join(" | "),
-          }),
-        });
-      } catch (e) {}
-
-      setAffiliateApp(data as any);
+      setAffiliateApp(res.application as any);
       setIsApplyModalOpen(false);
     } catch (err: any) {
       console.error("Application submission error:", err);

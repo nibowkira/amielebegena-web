@@ -1,14 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
-import dotenv from "dotenv";
+import "../config/env.js";
 
-dotenv.config();
-
-const supabaseUrl = process.env.SUPABASE_URL || "https://hbjgwpogebzgosqldshy.supabase.co";
-const supabaseAnonKey =
-  process.env.SUPABASE_ANON_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhiamd3cG9nZWJ6Z29zcWxkc2h5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM1OTI2MTcsImV4cCI6MjA5OTE2ODYxN30.fkY4NLobeMYYloMN3OvAgW-ABzp--NkANXAtBbW5nbA";
-
+const supabaseUrl = process.env.SUPABASE_URL || "";
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || supabaseAnonKey;
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.warn("⚠️ SUPABASE_URL or SUPABASE_ANON_KEY is not defined in environment variables.");
+}
 
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   auth: {

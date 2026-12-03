@@ -1,6 +1,7 @@
+import "./config/env.js";
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
-import dotenv from "dotenv";
+import helmet from "helmet";
 
 import productsRouter from "./routes/products.routes.js";
 import ordersRouter from "./routes/orders.routes.js";
@@ -8,10 +9,12 @@ import affiliatesRouter from "./routes/affiliates.routes.js";
 import adminRouter from "./routes/admin.routes.js";
 import ratesRouter from "./routes/rates.routes.js";
 
-dotenv.config();
-
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Security: Disable x-powered-by & apply Helmet headers
+app.disable("x-powered-by");
+app.use(helmet());
 
 // Middleware
 const allowedOrigins = [
@@ -25,11 +28,16 @@ app.use(
   cors({
     origin: (origin, callback) => {
       // allow requests with no origin (like mobile apps, curl, or server-to-server)
-      if (!origin || allowedOrigins.includes(origin) || origin.endsWith(".vercel.app")) {
-        callback(null, true);
-      } else {
-        callback(null, true); // Permissive in dev to ensure smooth local testing
+      if (!origin) {
+        return callback(null, true);
       }
+      if (
+        allowedOrigins.includes(origin) ||
+        (origin.startsWith("https://") && (origin === "https://amielebegena.vercel.app" || origin.endsWith(".vercel.app")))
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error("CORS policy violation: Origin not allowed."));
     },
     credentials: true,
   })
@@ -57,6 +65,12 @@ app.use("/api/rates", ratesRouter);
 
 // Global Error Handler
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+  if (err.message?.includes("CORS policy violation")) {
+    return res.status(403).json({
+      success: false,
+      error: err.message,
+    });
+  }
   console.error("Unhandled API Error:", err);
   res.status(err.status || 500).json({
     success: false,

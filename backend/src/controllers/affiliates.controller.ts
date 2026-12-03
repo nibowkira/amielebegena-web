@@ -128,8 +128,13 @@ export const getAffiliateStats = async (req: AuthenticatedRequest, res: Response
   }
 };
 
-export const submitApplication = async (req: Request, res: Response) => {
+export const submitApplication = async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const authenticatedUserId = req.user?.id;
+    if (!authenticatedUserId) {
+      return res.status(401).json({ success: false, error: "Unauthorized: Authentication is required to apply." });
+    }
+
     const {
       user_id,
       full_name,
@@ -141,50 +146,101 @@ export const submitApplication = async (req: Request, res: Response) => {
       account_details,
     } = req.body;
 
+    // Never trust a client-supplied user_id for another account
+    if (user_id && user_id !== authenticatedUserId) {
+      return res.status(403).json({
+        success: false,
+        error: "Forbidden: You cannot submit an affiliate application on behalf of another user.",
+      });
+    }
+
     const applicantName = (full_name || req.body.applicantName || req.body.name || "").trim();
-    const contactEmail = (email || req.body.contactInfo?.split("|")[0] || "").trim();
+    const contactEmail = (email || req.user?.email || req.body.contactInfo?.split("|")[0] || "").trim();
 
     if (!contactEmail || !applicantName) {
       return res.status(400).json({ success: false, error: "Name and email are required." });
     }
 
-    if (!user_id) {
-      return res.status(400).json({ success: false, error: "An authenticated user ID is required to apply." });
-    }
-
-    // Sync in-memory store for development/test environment
-    memoryApplications.set(user_id, {
-      user_id,
-      motivation: motivation || "Amiele Begena partnership application",
-      social_link: social_link || account_details || "None",
-      status: "pending",
-      applicantName,
-      contactInfo: `${contactEmail}${phone ? ` | ${phone}` : ""}`,
-      created_at: new Date().toISOString(),
-      profile: {
-        full_name: applicantName,
-        email: contactEmail,
-        phone: phone?.trim(),
-      },
-    });
-
     const client = getUserSupabaseClient(req.headers.authorization);
 
-    // Sync full_name and phone to the user's profile
+    // Prevent already-approved affiliates from re-applying
+    if (req.userRole === "affiliate") {
+      return res.status(409).json({
+        success: false,
+        error: "You are already an approved affiliate partner.",
+      });
+    }
+
+    const { data: existingAffiliate } = await client
+      .from("affiliates")
+      .select("user_id")
+      .eq("user_id", authenticatedUserId)
+      .maybeSingle();
+
+    if (existingAffiliate) {
+      return res.status(409).json({
+        success: false,
+        error: "You are already an approved affiliate partner.",
+      });
+    }
+
+    // Prevent duplicate pending or approved applications (allow re-apply only if rejected)
+    const { data: existingApp } = await client
+      .from("affiliate_applications")
+      .select("user_id, status")
+      .eq("user_id", authenticatedUserId)
+      .maybeSingle();
+
+    const existingMemApp = process.env.NODE_ENV !== "production" ? memoryApplications.get(authenticatedUserId) : null;
+    const effectiveExistingStatus = existingApp?.status || existingMemApp?.status;
+
+    if (effectiveExistingStatus === "pending") {
+      return res.status(409).json({
+        success: false,
+        error: "You already have an affiliate application under review.",
+      });
+    }
+
+    if (effectiveExistingStatus === "approved") {
+      return res.status(409).json({
+        success: false,
+        error: "Your affiliate application has already been approved.",
+      });
+    }
+
+    // Sync in-memory store in non-production environments only
+    if (process.env.NODE_ENV !== "production") {
+      memoryApplications.set(authenticatedUserId, {
+        user_id: authenticatedUserId,
+        motivation: motivation || "Amiele Begena partnership application",
+        social_link: social_link || account_details || "None",
+        status: "pending",
+        applicantName,
+        contactInfo: `${contactEmail}${phone ? ` | ${phone}` : ""}`,
+        created_at: new Date().toISOString(),
+        profile: {
+          full_name: applicantName,
+          email: contactEmail,
+          phone: phone?.trim(),
+        },
+      });
+    }
+
+    // Sync full_name and phone to the authenticated user's profile
     await client
       .from("profiles")
       .update({
         full_name: applicantName,
         ...(phone ? { phone: phone.trim() } : {}),
       })
-      .eq("id", user_id);
+      .eq("id", authenticatedUserId);
 
     // Upsert into affiliate_applications (user_id is PK)
     const { data, error } = await client
       .from("affiliate_applications")
       .upsert(
         {
-          user_id,
+          user_id: authenticatedUserId,
           motivation: motivation || "Amiele Begena partnership application",
           social_link: social_link || account_details || "Website direct",
           status: "pending",
@@ -197,13 +253,17 @@ export const submitApplication = async (req: Request, res: Response) => {
       .maybeSingle();
 
     if (error) {
-      console.warn("Could not upsert into affiliate_applications:", error);
+      console.error("Failed to upsert into affiliate_applications:", error);
+      return res.status(400).json({
+        success: false,
+        error: error.message || "Failed to save affiliate application.",
+      });
     }
 
     return res.status(201).json({
       success: true,
       message: "Your application has been received and is under review.",
-      application: data || memoryApplications.get(user_id),
+      application: data || (process.env.NODE_ENV !== "production" ? memoryApplications.get(authenticatedUserId) : null),
     });
   } catch (error: any) {
     console.error("Error in submitApplication:", error);

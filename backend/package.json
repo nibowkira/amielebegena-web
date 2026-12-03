@@ -26,6 +26,8 @@
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.38.4",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.4",
+    "helmet": "^8.3.0",
     "pg": "^8.13.3",
     "postgres": "^3.4.5",
     "zod": "^3.24.2"

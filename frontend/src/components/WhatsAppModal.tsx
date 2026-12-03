@@ -53,7 +53,7 @@ export default function WhatsAppModal() {
     referralCode,
   } = useCart();
   const { user, profile } = useAuth();
-  const { formatPrice } = useCurrency();
+  const { formatPrice, rates } = useCurrency();
 
   const [formData, setFormData] = useState({
     name: "",
@@ -82,14 +82,23 @@ export default function WhatsAppModal() {
   // Active items: if direct order, use ONLY directOrderItem; otherwise use cart items
   const activeItems = directOrderItem ? [directOrderItem] : items;
   const primaryItem = activeItems[0];
-  const effectiveSubtotal = directOrderItem
-    ? (Number(directOrderItem.price) || 85) * (Number(directOrderItem.quantity) || 1)
+  const directOrderItemUSD = directOrderItem
+    ? (() => {
+        const p = Number(directOrderItem.price) || 85;
+        const c = (directOrderItem.currency || "USD").toUpperCase();
+        let inUSD = p;
+        if (c === "ETB") inUSD = p / (rates.ETB || 105.8871);
+        else if (c === "EUR") inUSD = p / (rates.EUR || 0.92);
+        else if (c === "USD" && p > 1000) inUSD = p / (rates.ETB || 105.8871);
+        return inUSD * (Number(directOrderItem.quantity) || 1);
+      })()
+    : null;
+
+  const effectiveSubtotal = directOrderItemUSD !== null
+    ? directOrderItemUSD
     : subtotalUSD > 0
     ? subtotalUSD
-    : items.reduce(
-        (sum, i) => sum + (Number(i.price) || 85) * (Number(i.quantity) || 1),
-        0
-      );
+    : 0;
 
   const emailSuggestion = checkEmailTypo(formData.email);
 

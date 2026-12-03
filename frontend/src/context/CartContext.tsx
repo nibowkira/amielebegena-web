@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { CartItem, Product } from "../lib/types";
 import { recordAffiliateClick, fetchProducts } from "../lib/api";
+import { useCurrency } from "./CurrencyContext";
 
 interface CartContextType {
   items: CartItem[];
@@ -27,6 +28,7 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { rates } = useCurrency();
   const [items, setItems] = useState<CartItem[]>([]);
   const [directOrderItem, setDirectOrderItem] = useState<CartItem | null>(null);
   const [isOpen, setIsOpen] = useState<boolean>(false);
@@ -93,14 +95,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const coverImage = product.images?.[0]?.storagePath || "/image/photo_2025-10-01_07-26-53.jpg";
     
     // Resolve price robustly across Product, CuratedProduct, and raw API schemas
-    const rawPrice =
-      product.price !== undefined && product.price !== null
-        ? product.price
-        : (product as any).priceUSD !== undefined && (product as any).priceUSD !== null
-        ? (product as any).priceUSD
-        : (product as any).priceETB !== undefined && (product as any).priceETB !== null
-        ? (product as any).priceETB
-        : 85;
+    let resolvedCurrency = product.currency;
+    let rawPrice = product.price;
+
+    if (rawPrice === undefined || rawPrice === null) {
+      if ((product as any).priceUSD !== undefined && (product as any).priceUSD !== null) {
+        rawPrice = (product as any).priceUSD;
+        resolvedCurrency = resolvedCurrency || "USD";
+      } else if ((product as any).priceETB !== undefined && (product as any).priceETB !== null) {
+        rawPrice = (product as any).priceETB;
+        resolvedCurrency = resolvedCurrency || "ETB";
+      } else {
+        rawPrice = 85;
+        resolvedCurrency = resolvedCurrency || "USD";
+      }
+    }
     const parsed = typeof rawPrice === "string" ? parseFloat(rawPrice) : Number(rawPrice);
     const priceNum = !isNaN(parsed) && parsed > 0 ? parsed : 85;
 
@@ -119,7 +128,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           productId: product.id,
           name: product.name,
           price: priceNum,
-          currency: product.currency || "USD",
+          currency: resolvedCurrency || "USD",
           image: coverImage,
           quantity: quantity,
           category: product.category,
@@ -132,14 +141,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const openDirectOrder = (product: Product, quantity: number = 1) => {
     const coverImage = product.images?.[0]?.storagePath || "/image/photo_2025-10-01_07-26-53.jpg";
-    const rawPrice =
-      product.price !== undefined && product.price !== null
-        ? product.price
-        : (product as any).priceUSD !== undefined && (product as any).priceUSD !== null
-        ? (product as any).priceUSD
-        : (product as any).priceETB !== undefined && (product as any).priceETB !== null
-        ? (product as any).priceETB
-        : 85;
+    let resolvedCurrency = product.currency;
+    let rawPrice = product.price;
+
+    if (rawPrice === undefined || rawPrice === null) {
+      if ((product as any).priceUSD !== undefined && (product as any).priceUSD !== null) {
+        rawPrice = (product as any).priceUSD;
+        resolvedCurrency = resolvedCurrency || "USD";
+      } else if ((product as any).priceETB !== undefined && (product as any).priceETB !== null) {
+        rawPrice = (product as any).priceETB;
+        resolvedCurrency = resolvedCurrency || "ETB";
+      } else {
+        rawPrice = 85;
+        resolvedCurrency = resolvedCurrency || "USD";
+      }
+    }
     const parsed = typeof rawPrice === "string" ? parseFloat(rawPrice) : Number(rawPrice);
     const priceNum = !isNaN(parsed) && parsed > 0 ? parsed : 85;
 
@@ -148,7 +164,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       productId: product.id,
       name: product.name,
       price: priceNum,
-      currency: product.currency || "USD",
+      currency: resolvedCurrency || "USD",
       image: coverImage,
       quantity: quantity,
       category: product.category,
@@ -179,8 +195,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const totalCount = items.reduce((acc, curr) => acc + curr.quantity, 0);
 
+  // Accurately convert each item to USD based on its individual currency and current exchange rates
   const subtotalUSD = items.reduce((acc, curr) => {
-    return acc + curr.price * curr.quantity;
+    const rawPrice = Number(curr.price) || 0;
+    const itemCurrency = (curr.currency || "USD").toUpperCase();
+    let priceInUSD = rawPrice;
+
+    if (itemCurrency === "ETB") {
+      priceInUSD = rawPrice / (rates.ETB || 105.8871);
+    } else if (itemCurrency === "EUR") {
+      priceInUSD = rawPrice / (rates.EUR || 0.92);
+    } else if (itemCurrency === "USD" && rawPrice > 1000) {
+      // Defensive fallback for legacy cart items saved with ETB price but labeled USD
+      priceInUSD = rawPrice / (rates.ETB || 105.8871);
+    }
+
+    return acc + priceInUSD * (Number(curr.quantity) || 1);
   }, 0);
 
   return (
